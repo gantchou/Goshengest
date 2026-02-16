@@ -1,0 +1,17 @@
+./venv/Scripts/activate
+
+uvicorn main:app --host 192.168.1.100 --port 8000
+
+ng serve
+
+uvicorn admin:app --host 127.0.0.1 --port 8000
+
+npm start
+
+Set-NetFirewallProfile -Profile Public -Enabled False
+
+Set-NetFirewallProfile -Profile Private -Enabled False
+
+
+ stop-service wuauserv 
+

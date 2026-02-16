@@ -1,0 +1,348 @@
+from fastapi.responses import FileResponse
+from reportlab.pdfgen import canvas
+import os
+
+@router.get("/{id}/pdf")
+async def pdf_devis(id: int):
+    file = f"devis_{id}.pdf"
+    c = canvas.Canvas(file)
+    c.drawString(100, 800, f"DEVIS #{id}")
+    c.drawString(100, 760, "Entreprise Goshen Multiservices")
+    c.save()
+    return FileResponse(file, filename=file)
+
+
+
+
+
+
+from fastapi.responses import FileResponse
+from reportlab.pdfgen import canvas
+import os
+
+@router.get("/{id}/pdf")
+async def pdf_devis(id: int):
+    file = f"devis_{id}.pdf"
+    c = canvas.Canvas(file)
+    c.drawString(100, 800, f"DEVIS #{id}")
+    c.drawString(100, 760, "Entreprise Goshen Multiservices")
+    c.save()
+    return FileResponse(file, filename=file)
+
+
+
+
+
+
+
+
+    import { Component, OnInit, inject } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { HttpClient, HttpClientModule } from '@angular/common/http';
+
+export interface Projet {
+  id: number;
+  nom: string;
+  description?: string;
+  date_debut?: string;
+  date_fin?: string;
+  statut: string;
+  budget?: number;
+}
+
+export interface Intervention {
+  id: number;
+  demande_id: number;
+  technicien_id: number;
+  date_debut?: string;
+  date_fin?: string;
+  rapport?: string;
+  statut: string;
+}
+
+@Component({
+  selector: 'app-projet-interventions',
+  standalone: true,
+  imports: [CommonModule, FormsModule, HttpClientModule],
+  templateUrl: './projet-interventions.component.html',
+  styleUrls: ['./projet-interventions.component.scss']
+})
+export class ProjetsInterventionsComponent implements OnInit {
+
+  private http = inject(HttpClient);
+  BASE_URL = 'http://127.0.0.1:8000/projetInterventions';
+
+  activeTab: 'projets' | 'interventions' = 'projets';
+
+  projets: Projet[] = [];
+  interventions: Intervention[] = [];
+
+  loading = false;
+
+  /* ===== Modals ===== */
+  showProjetModal = false;
+  showDetailModal = false;
+  showInterventionModal = false;
+
+  projetForm: Partial<Projet> = {};
+  selectedProjet?: Projet;
+  selectedIntervention?: Intervention;
+
+  ngOnInit() {
+    this.loadProjets();
+    this.loadInterventions();
+  }
+
+  setTab(tab: 'projets' | 'interventions') {
+    this.activeTab = tab;
+  }
+
+  /* ================= PROJETS ================= */
+  loadProjets() {
+    this.http.get<Projet[]>(`${this.BASE_URL}/projets-list`)
+      .subscribe(data => this.projets = data);
+  }
+
+  openAddProjet() {
+    this.projetForm = {};
+    this.showProjetModal = true;
+  }
+
+  openEditProjet(p: Projet) {
+    this.projetForm = { ...p };
+    this.showProjetModal = true;
+  }
+
+  saveProjet() {
+    const req = this.projetForm.id
+      ? this.http.put(`${this.BASE_URL}/projets/${this.projetForm.id}`, this.projetForm)
+      : this.http.post(`${this.BASE_URL}/projets`, this.projetForm);
+
+    req.subscribe(() => {
+      this.showProjetModal = false;
+      this.loadProjets();
+    });
+  }
+
+  openProjetDetail(p: Projet) {
+    this.selectedProjet = p;
+    this.showDetailModal = true;
+  }
+
+  /* ================= INTERVENTIONS ================= */
+  loadInterventions() {
+    this.http.get<Intervention[]>(`${this.BASE_URL}/interventions`)
+      .subscribe(data => this.interventions = data);
+  }
+
+  openInterventionDetail(i: Intervention) {
+    this.selectedIntervention = i;
+    this.showDetailModal = true;
+  }
+
+  demarrerIntervention(i: Intervention) {
+    this.http.put(`${this.BASE_URL}/interventions/${i.id}/start`, {})
+      .subscribe(() => this.loadInterventions());
+  }
+
+  cloturerIntervention(i: Intervention) {
+    const rapport = prompt('Rapport final');
+    if (!rapport) return;
+
+    this.http.put(
+      `${this.BASE_URL}/interventions/${i.id}/close?rapport=${rapport}`, {}
+    ).subscribe(() => this.loadInterventions());
+  }
+}
+
+
+
+
+
+
+
+
+
+
+
+<div class="container">
+
+  <h1>📋 Projets & Interventions</h1>
+
+  <!-- Onglets -->
+  <div class="tabs">
+    <button [class.active]="activeTab==='projets'" (click)="setTab('projets')">Projets</button>
+    <button [class.active]="activeTab==='interventions'" (click)="setTab('interventions')">Interventions</button>
+  </div>
+
+  <!-- ================= PROJETS ================= -->
+  <section *ngIf="activeTab==='projets'">
+    <button class="btn-add" (click)="openAddProjet()">➕ Nouveau projet</button>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Nom</th>
+          <th>Description</th>
+          <th>Budget</th>
+          <th>Statut</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let p of projets">
+          <td>{{p.nom}}</td>
+
+          <!-- clic description -->
+          <td class="clickable" (click)="openProjetDetail(p)">
+            {{p.description | slice:0:40}}...
+          </td>
+
+          <td>{{p.budget | number}} FCFA</td>
+
+          <td>
+            <span class="badge" [class]="p.statut">{{p.statut}}</span>
+          </td>
+
+          <td>
+            <button (click)="openEditProjet(p)">✏️</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ================= INTERVENTIONS ================= -->
+  <section *ngIf="activeTab==='interventions'">
+    <table>
+      <thead>
+        <tr>
+          <th>Demande</th>
+          <th>Technicien</th>
+          <th>Statut</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngFor="let i of interventions">
+          <td>{{i.demande_id}}</td>
+          <td>{{i.technicien_id}}</td>
+          <td><span class="badge" [class]="i.statut">{{i.statut}}</span></td>
+          <td>
+            <button (click)="openInterventionDetail(i)">👁️</button>
+            <button *ngIf="i.statut==='en_attente'" (click)="demarrerIntervention(i)">▶️</button>
+            <button *ngIf="i.statut==='en_cours'" (click)="cloturerIntervention(i)">✅</button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- ================= MODAL ================= -->
+  <div class="modal" *ngIf="showProjetModal || showDetailModal">
+    <div class="modal-content">
+
+      <!-- Form Projet -->
+      <div *ngIf="showProjetModal">
+        <h2>Projet</h2>
+        <input placeholder="Nom" [(ngModel)]="projetForm.nom">
+        <textarea placeholder="Description" [(ngModel)]="projetForm.description"></textarea>
+        <input type="number" placeholder="Budget" [(ngModel)]="projetForm.budget">
+        <button (click)="saveProjet()">💾 Enregistrer</button>
+      </div>
+
+      <!-- Détails -->
+      <div *ngIf="showDetailModal">
+        <h2>Détails</h2>
+        <pre>{{selectedProjet || selectedIntervention | json}}</pre>
+      </div>
+
+      <button class="close" (click)="showProjetModal=false; showDetailModal=false">✖</button>
+    </div>
+  </div>
+
+</div>
+
+
+
+
+
+
+
+
+
+.container {
+  padding: 20px;
+}
+
+.tabs {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+
+  button {
+    padding: 10px 20px;
+    border-radius: 20px;
+    border: none;
+    cursor: pointer;
+    background: #eee;
+
+    &.active {
+      background: #2563eb;
+      color: #fff;
+    }
+  }
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+
+  th, td {
+    padding: 10px;
+    border-bottom: 1px solid #ddd;
+  }
+
+  .clickable {
+    cursor: pointer;
+    color: #2563eb;
+  }
+}
+
+.badge {
+  padding: 4px 10px;
+  border-radius: 12px;
+  color: #fff;
+  font-size: 12px;
+
+  &.en_attente { background: orange; }
+  &.en_cours { background: #2563eb; }
+  &.termine { background: green; }
+}
+
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.5);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  .modal-content {
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    width: 400px;
+  }
+}
+
+.btn-add {
+  margin-bottom: 15px;
+}
+
+
+
+
+
+

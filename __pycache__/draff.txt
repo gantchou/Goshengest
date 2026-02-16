@@ -1,0 +1,111 @@
+from fastapi import FastAPI, HTTPException, Depends
+from sqlalchemy import create_engine, Column, Integer, String, Float
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.exc import SQLAlchemyError
+from pydantic import BaseModel
+import os
+import json
+from dotenv import load_dotenv
+
+# Chargement des variables d'environnement
+load_dotenv()
+
+# Configuration de la connexion à PostgreSQL via variables d'environnement
+DATABASE_URL = os.getenv("DATABASE_URL")  # Utilisation du nom de la variable, pas de l'URL complète
+
+if not DATABASE_URL:
+    raise RuntimeError("DATABASE_URL is not set in the .env file.")
+
+# Initialisation de SQLAlchemy
+engine = create_engine(DATABASE_URL)
+
+# Création de sessionmaker pour gérer les sessions avec la base de données
+SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+# Base de données pour SQLAlchemy
+Base = declarative_base()
+
+# Définition du modèle WifiData
+class WifiData(Base):
+    __tablename__ = "wifi_data"  # Nom de la table dans PostgreSQL
+
+    id = Column(Integer, primary_key=True, index=True)
+    mac_address = Column(String, index=True, nullable=False)  # Adresse MAC du point d'accès
+    ssid = Column(String, index=True, nullable=False)         # Nom du réseau
+    rssi = Column(Float, nullable=False)                      # Puissance du signal (RSSI)
+    frequency = Column(Float, nullable=False)                 # Fréquence du point d'accès
+
+# Crée les tables si elles n'existent pas encore
+try:
+    Base.metadata.create_all(bind=engine)
+except SQLAlchemyError as e:
+    print(f"Erreur lors de la création des tables : {e}")
+    raise RuntimeError("Failed to initialize the database.")
+
+# Initialisation de FastAPI
+app = FastAPI()
+
+# Définition des modèles Pydantic pour valider les données d'entrée
+class AccessPoint(BaseModel):
+    mac_address: str
+    ssid: str
+    rssi: float
+    frequency: float
+
+class WifiDataRequest(BaseModel):
+    access_points: list[AccessPoint]
+
+# Fonction pour obtenir la session de base de données
+def get_db():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+# Point de terminaison POST pour recevoir des données Wi-Fi
+@app.post("/wifi-data")
+async def receive_wifi_data(
+    wifi_data: WifiDataRequest, db: Session = Depends(get_db)
+):
+    """
+    Reçoit des données sur les points d'accès Wi-Fi et les sauvegarde dans la base de données.
+    """
+    try:
+        # Affichage des données reçues pour vérification
+        print("Données Wi-Fi reçues :", json.dumps(wifi_data.dict(), indent=2))
+
+        # Création d'une liste d'objets WifiData
+        wifi_records = [
+            WifiData(
+                mac_address=ap.mac_address,
+                ssid=ap.ssid,
+                rssi=ap.rssi,
+                frequency=ap.frequency,
+            )
+            for ap in wifi_data.access_points
+        ]
+
+        # Ajout des enregistrements dans la session
+        db.add_all(wifi_records)
+
+        # Sauvegarde des enregistrements dans la base de données
+        db.commit()
+
+        return {"status": "Data received and saved"}
+
+    except SQLAlchemyError as e:
+        # Gestion des erreurs liées à la base de données
+        db.rollback()
+        print(f"Erreur lors de la sauvegarde des données Wi-Fi : {e}")
+        raise HTTPException(
+            status_code=500, detail="Database error while saving Wi-Fi data"
+        )
+
+    except Exception as e:
+        # Gestion des erreurs générales
+        print(f"Erreur lors de la réception des données Wi-Fi : {e}")
+        raise HTTPException(
+            status_code=500, detail="Error while receiving Wi-Fi data"
+        )
